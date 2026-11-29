@@ -129,6 +129,29 @@ jobs:
         	throw 'Failed to publish the completed release.'
         }
 
+    - name: Remove older Windows 10 22H2 feature releases
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+      run: |
+        $release_tags = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name'
+        if($LASTEXITCODE -ne 0)
+        {
+        	throw 'Failed to list published releases.'
+        }
+        $tag_pattern = '^' + [regex]::Escape($env:FILE_NAME) + '-(19045\.[0-9]+)$'
+        foreach($tag in $release_tags)
+        {
+        	if($tag -cmatch $tag_pattern -and [version]$Matches[1] -lt [version]$env:Build_VERSION)
+        	{
+        		gh release delete $tag --repo $env:GITHUB_REPOSITORY --cleanup-tag --yes
+        		if($LASTEXITCODE -ne 0)
+        		{
+        			throw "Failed to delete $tag."
+        		}
+        	}
+        }
+
 
 
 
